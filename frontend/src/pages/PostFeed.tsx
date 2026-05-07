@@ -1,104 +1,148 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import api from '../api'
-import { Eye, Pencil, Trash2, Calendar, User, Plus, Video, FileText } from 'lucide-react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { Pencil, Trash2, Calendar, Plus, Video, FileText } from 'lucide-react'
 import toast from 'react-hot-toast'
+import PageHeader from '../components/ui/PageHeader'
+import ConfirmDialog from '../components/ui/ConfirmDialog'
+import LoadingSpinner from '../components/ui/LoadingSpinner'
+import TagChip from '../components/ui/TagChip'
+import { fetchPosts, deletePost } from '../api/posts'
 
-interface Post {
-  id: number
-  title: string
-  content: string
-  createdAt: string
-  authorId: number
-  authorName: string
-  postType: string
-  tags: { id: number; name: string }[]
-  url?: string
+function Avatar({ name, src }: { name?: string; src?: string }) {
+  if (src) return <img src={src} alt={name} />
+  return <>{(name?.[0] ?? '?').toUpperCase()}</>
 }
 
 export default function PostFeed() {
   const { user } = useAuth()
-  const [posts, setPosts] = useState<Post[]>([])
-  const [loading, setLoading] = useState(true)
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [toDelete, setToDelete] = useState<number | null>(null)
 
-  useEffect(() => {
-    api.get('/posts').then(r => setPosts(r.data)).finally(() => setLoading(false))
-  }, [])
+  const { data: posts = [], isLoading } = useQuery({ queryKey: ['posts'], queryFn: fetchPosts })
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('Delete this post?')) return
-    await api.delete(`/posts/${id}`)
-    setPosts(posts.filter(p => p.id !== id))
-    toast.success('Post deleted')
+  const { mutate: remove } = useMutation({
+    mutationFn: deletePost,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['posts'] })
+      setDeleteOpen(false)
+      setToDelete(null)
+      toast.success('Post deleted')
+    },
+    onError: () => toast.error('Failed to delete post'),
+  })
+
+  const confirmDelete = (e: React.MouseEvent, id: number) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setToDelete(id)
+    setDeleteOpen(true)
   }
 
   return (
-    <>
-      <div className="top-bar">
-        <div className="page-info">
-          <h1>Blog Posts</h1>
-          <p>Browse the latest articles from our community</p>
-        </div>
-        <div className="top-bar-actions">
-          {user ? (
-            <Link to="/posts/new" className="btn btn-primary"><Plus size={15} /> New Post</Link>
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
+      <PageHeader
+        title="Blog Posts"
+        description="Latest articles from the community"
+        actions={
+          user ? (
+            <Link to="/posts/new" className="btn btn-primary btn-sm">
+              <Plus size={15} /> New Post
+            </Link>
           ) : (
-            <Link to="/login" className="btn btn-outline">Login</Link>
-          )}
-        </div>
-      </div>
+            <Link to="/login" className="btn btn-outline btn-sm">Login to post</Link>
+          )
+        }
+      />
 
       <div className="page-body">
-        {loading ? (
-          <div className="card"><div className="empty-state"><div className="loader" /></div></div>
+        {isLoading ? (
+          <div className="card"><LoadingSpinner /></div>
         ) : posts.length === 0 ? (
           <div className="card">
             <div className="empty-state">
-              <FileText size={36} />
-              <div className="empty-title">No posts yet</div>
-              <div className="empty-text">Be the first to share something!</div>
-              {user && <Link to="/posts/new" className="btn btn-primary"><Plus size={15} /> Create Post</Link>}
+              <FileText size={44} />
+              <p className="empty-title">No posts yet</p>
+              <p className="empty-text">Be the first to share something with the community.</p>
+              {user && (
+                <Link to="/posts/new" className="btn btn-primary btn-sm">
+                  <Plus size={15} /> Write a post
+                </Link>
+              )}
             </div>
           </div>
         ) : (
-          <div className="post-feed">
+          <div className="post-list">
             {posts.map(post => (
-              <div className="post-row" key={post.id}>
-                <div className="post-avatar">{post.authorName?.[0]?.toUpperCase() ?? '?'}</div>
-                <div className="post-info">
-                  <Link to={`/posts/${post.id}`} className="post-title">{post.title}</Link>
-                  <p className="post-excerpt">{post.content}</p>
-                  <div className="post-meta-row">
-                    <span><User size={13} /> {post.authorName ?? 'Unknown'}</span>
-                    <span><Calendar size={13} /> {new Date(post.createdAt).toLocaleDateString()}</span>
-                    {post.postType === 'VIDEO' && <span className="type-badge video"><Video size={12} /> Video</span>}
-                    {post.postType === 'ARTICLE' && <span className="type-badge article"><FileText size={12} /> Article</span>}
+              <Link key={post.id} to={`/posts/${post.id}`} className="post-item" style={{ textDecoration: 'none' }}>
+                <div className="post-avatar">
+                  <Avatar name={post.author?.username} />
+                </div>
+
+                <div className="post-body">
+                  <div className="post-title">{post.title}</div>
+                  {post.content && <div className="post-excerpt">{post.content}</div>}
+
+                  <div className="post-meta">
+                    <span className="post-meta-item" style={{ fontWeight: 500, color: 'var(--text-muted)' }}>
+                      {post.author?.username ?? 'Unknown'}
+                    </span>
+                    <span style={{ color: 'var(--border)' }}>·</span>
+                    <span className="post-meta-item">
+                      <Calendar size={11} />
+                      {new Date(post.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    </span>
+                    <span style={{ color: 'var(--border)' }}>·</span>
+                    {post.postType === 'VIDEO' ? (
+                      <span className="badge badge-video"><Video size={10} />Video</span>
+                    ) : (
+                      <span className="badge badge-article"><FileText size={10} />Article</span>
+                    )}
                   </div>
+
                   {post.tags?.length > 0 && (
-                    <div className="tag-row">
-                      {post.tags.map(t => <span key={t.id} className="tag-chip">{t.name}</span>)}
+                    <div className="post-tags">
+                      {post.tags.map(t => <TagChip key={t.id} label={t.name} />)}
                     </div>
                   )}
                 </div>
-                <div className="post-side">
-                  <div className="action-links">
-                    <Link to={`/posts/${post.id}`} title="View"><Eye size={15} /></Link>
-                    {user?.id === post.authorId && (
-                      <>
-                        <Link to={`/posts/${post.id}/edit`} title="Edit"><Pencil size={15} /></Link>
-                        <button className="act-danger" title="Delete" onClick={() => handleDelete(post.id)}>
-                          <Trash2 size={15} />
-                        </button>
-                      </>
-                    )}
+
+                {user?.id === post.author?.id && (
+                  <div className="post-side" onClick={e => e.preventDefault()}>
+                    <button
+                      className="btn-icon"
+                      onClick={e => { e.preventDefault(); e.stopPropagation(); navigate(`/posts/${post.id}/edit`) }}
+                      title="Edit"
+                    >
+                      <Pencil size={15} />
+                    </button>
+                    <button
+                      className="btn-icon danger"
+                      onClick={e => confirmDelete(e, post.id)}
+                      title="Delete"
+                    >
+                      <Trash2 size={15} />
+                    </button>
                   </div>
-                </div>
-              </div>
+                )}
+              </Link>
             ))}
           </div>
         )}
       </div>
-    </>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        title="Delete Post"
+        message="This will permanently delete the post and all its comments. This action cannot be undone."
+        confirmText="Delete"
+        isDanger
+        onConfirm={() => toDelete && remove(toDelete)}
+        onCancel={() => { setDeleteOpen(false); setToDelete(null) }}
+      />
+    </div>
   )
 }

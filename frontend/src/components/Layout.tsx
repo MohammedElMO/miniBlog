@@ -1,70 +1,100 @@
-import { Outlet, NavLink, useNavigate } from 'react-router-dom'
+import { Outlet, NavLink, Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import {
-  FileText, Users, PlusCircle, LogOut, LogIn, PenLine, Search, Settings
-} from 'lucide-react'
+import { FileText, Users, PlusCircle, LogOut, LogIn, PenLine, Tag, Menu, Settings } from 'lucide-react'
+import { useState } from 'react'
 
 export default function Layout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+
+  const close = () => setOpen(false)
 
   const handleLogout = async () => {
     await logout()
+    close()
     navigate('/login')
   }
 
+  const nav = (
+    <nav className="sidebar-nav">
+      <p className="sidebar-section-label">Navigation</p>
+
+      <NavLink to="/posts" onClick={close}>
+        <FileText size={18} /><span>Blog Posts</span>
+      </NavLink>
+
+      <NavLink to="/users" onClick={close}>
+        <Users size={18} /><span>Members</span>
+      </NavLink>
+
+      {user && (
+        <NavLink to="/tags" onClick={close}>
+          <Tag size={18} /><span>Tags</span>
+        </NavLink>
+      )}
+
+      {user && (
+        <>
+          <p className="sidebar-section-label">Create</p>
+          <NavLink to="/posts/new" onClick={close}>
+            <PlusCircle size={18} /><span>New Post</span>
+          </NavLink>
+        </>
+      )}
+
+      <p className="sidebar-section-label">Account</p>
+
+      {user ? (
+        <button className="nav-btn" onClick={handleLogout}>
+          <LogOut size={18} /><span>Logout</span>
+        </button>
+      ) : (
+        <NavLink to="/login" onClick={close}>
+          <LogIn size={18} /><span>Login</span>
+        </NavLink>
+      )}
+    </nav>
+  )
+
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <div className="sidebar-brand">
-          <div className="brand-dot"><PenLine size={14} /></div>
-          <h2>Mini<span>Blog</span></h2>
-        </div>
+      <div className={`mobile-overlay${open ? ' show' : ''}`} onClick={close} />
 
-        <div className="sidebar-search">
-          <Search size={14} />
-          <input type="text" placeholder="Search..." />
-        </div>
+      <aside className={`sidebar${open ? ' open' : ''}`}>
+        <Link to="/" className="sidebar-brand" style={{ textDecoration: 'none' }} onClick={close}>
+          <div className="logo-icon"><PenLine size={16} /></div>
+          <span className="logo-name">MiniBlog</span>
+        </Link>
 
-        <nav className="sidebar-nav">
-          <div className="nav-label">Main Menu</div>
-          <NavLink to="/posts" className={({ isActive }) => isActive ? 'active' : ''}>
-            <FileText size={16} /><span>Blog Posts</span>
-          </NavLink>
-          <NavLink to="/users" className={({ isActive }) => isActive ? 'active' : ''}>
-            <Users size={16} /><span>Users</span>
-          </NavLink>
-
-          <div className="nav-label">Account</div>
-          {user ? (
-            <>
-              <NavLink to="/posts/new">
-                <PlusCircle size={16} /><span>New Post</span>
-              </NavLink>
-              <button className="nav-btn" onClick={handleLogout}>
-                <LogOut size={16} /><span>Logout</span>
-              </button>
-            </>
-          ) : (
-            <NavLink to="/login">
-              <LogIn size={16} /><span>Login</span>
-            </NavLink>
-          )}
-        </nav>
+        {nav}
 
         {user && (
           <div className="sidebar-footer">
-            <NavLink to={`/profile/${user.id}`} className="sidebar-user">
+            <NavLink to={`/profile/${user.id}`} className="sidebar-user" onClick={close}>
               <div className="user-avatar">{user.username[0].toUpperCase()}</div>
-              <div className="user-details">
+              <div className="user-info">
                 <span className="user-name">{user.username}</span>
-                <span className="user-role">Author</span>
+                <span className="user-handle">View profile</span>
               </div>
-              <Settings size={14} className="user-settings" />
+              <Settings size={14} className="settings-icon" />
             </NavLink>
           </div>
         )}
       </aside>
+
+      <div className="mobile-topbar">
+        <button className="hamburger" onClick={() => setOpen(o => !o)} aria-label="Menu">
+          <Menu size={20} />
+        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ width: 24, height: 24, borderRadius: 6, background: '#6366f1', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <PenLine size={13} color="#fff" />
+          </div>
+          <span className="logo-name">MiniBlog</span>
+        </div>
+        <div style={{ width: 32 }} />
+      </div>
 
       <main className="main-content">
         <Outlet />

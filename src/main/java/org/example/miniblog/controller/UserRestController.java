@@ -1,12 +1,13 @@
 package org.example.miniblog.controller;
 
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
+import org.example.miniblog.dto.response.UserResponse;
 import org.example.miniblog.model.User;
 import org.example.miniblog.service.UserService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.net.URI;
 import java.util.List;
 
 @RestController
@@ -14,42 +15,28 @@ import java.util.List;
 @RequiredArgsConstructor
 public class UserRestController {
 
-	private final UserService userService;
+    private final UserService userService;
 
-	@GetMapping
-	public ResponseEntity<List<User>> viewAllUsers() {
-		return ResponseEntity.ok(userService.getAllUsers());
-	}
+    @GetMapping
+    public ResponseEntity<List<UserResponse>> viewAllUsers() {
+        return ResponseEntity.ok(userService.getAllUsers().stream().map(UserResponse::from).toList());
+    }
 
-	@GetMapping("/{id}")
-	public ResponseEntity<User> viewUserDetails(@PathVariable Long id) {
-		User user = userService.getUserById(id);
-		if (user == null) {
-			return ResponseEntity.notFound().build();
-		}
-		return ResponseEntity.ok(user);
-	}
+    @GetMapping("/{id}")
+    public ResponseEntity<UserResponse> viewUserDetails(@PathVariable Long id) {
+        User user = userService.getUserById(id);
+        if (user == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok(UserResponse.from(user));
+    }
 
-	@PostMapping
-	public ResponseEntity<User> signUp(@RequestBody User user) {
-		User createdUser = userService.addUser(user);
-		return ResponseEntity
-				.created(URI.create("/api/users/" + createdUser.getId()))
-				.body(createdUser);
-	}
-
-	@PutMapping
-	public ResponseEntity<User> updateUser(@RequestBody User userChanges) {
-		User updatedUser = userService.modifyUser(userChanges);
-		if (updatedUser == null) {
-			return ResponseEntity.notFound().build();
-		}
-		return ResponseEntity.ok(updatedUser);
-	}
-
-	@DeleteMapping("/{id}")
-	public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
-		userService.deleteUser(id);
-		return ResponseEntity.noContent().build();
-	}
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteUser(@PathVariable Long id, HttpSession session) {
+        User sessionUser = (User) session.getAttribute("loggedInUser");
+        if (sessionUser == null || !sessionUser.getId().equals(id)) {
+            return ResponseEntity.status(403).build();
+        }
+        userService.deleteUser(id);
+        session.invalidate();
+        return ResponseEntity.noContent().build();
+    }
 }

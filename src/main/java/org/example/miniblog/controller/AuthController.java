@@ -1,7 +1,11 @@
 package org.example.miniblog.controller;
 
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.example.miniblog.dto.request.LoginRequest;
+import org.example.miniblog.dto.request.RegisterRequest;
+import org.example.miniblog.dto.response.UserResponse;
 import org.example.miniblog.model.User;
 import org.example.miniblog.service.UserService;
 import org.springframework.http.ResponseEntity;
@@ -17,45 +21,25 @@ public class AuthController {
     private final UserService userService;
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody Map<String, String> body) {
-        String username = body.get("username");
-        String email = body.get("email");
-        String password = body.get("password");
-
-        if (username == null || username.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Username is required"));
-        }
-        if (email == null || email.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
-        }
-        if (password == null || password.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Password is required"));
-        }
-        if (userService.getUserByUsername(username) != null) {
+    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest req) {
+        if (userService.getUserByUsername(req.getUsername()) != null) {
             return ResponseEntity.badRequest().body(Map.of("error", "Username already taken"));
         }
-
         User user = new User();
-        user.setUsername(username.trim());
-        user.setEmail(email.trim());
-        user.setPassword(password);
-        User created = userService.addUser(user);
-        return ResponseEntity.ok(created);
+        user.setUsername(req.getUsername().trim());
+        user.setEmail(req.getEmail().trim());
+        user.setPassword(req.getPassword());
+        return ResponseEntity.ok(UserResponse.from(userService.addUser(user)));
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody Map<String, String> credentials, HttpSession session) {
-        String username = credentials.get("username");
-        String password = credentials.get("password");
-        if (username == null || username.isBlank() || password == null || password.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Username and password are required"));
-        }
-        User user = userService.authenticate(username, password);
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest req, HttpSession session) {
+        User user = userService.authenticate(req.getUsername(), req.getPassword());
         if (user == null) {
             return ResponseEntity.status(401).body(Map.of("error", "Invalid username or password"));
         }
         session.setAttribute("loggedInUser", user);
-        return ResponseEntity.ok(user);
+        return ResponseEntity.ok(UserResponse.from(user));
     }
 
     @PostMapping("/logout")
@@ -75,6 +59,6 @@ public class AuthController {
             session.invalidate();
             return ResponseEntity.status(401).body(Map.of("error", "User not found"));
         }
-        return ResponseEntity.ok(fresh);
+        return ResponseEntity.ok(UserResponse.from(fresh));
     }
 }

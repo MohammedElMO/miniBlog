@@ -2,10 +2,12 @@ package org.example.miniblog.service;
 
 import lombok.RequiredArgsConstructor;
 import org.example.miniblog.model.Post;
+import org.example.miniblog.model.Tag;
 import org.example.miniblog.respository.PostRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -45,5 +47,19 @@ public class PostService {
 
     public List<Post> getPostsByAuthor(Long authorId) {
         return postRepository.findByAuthorIdOrderByCreatedAtDesc(authorId);
+    }
+
+    @Transactional
+    public void setTagsOnPost(Post post, List<Long> tagIds, TagService tagService) {
+        post.getTags().clear();
+        if (tagIds != null && !tagIds.isEmpty()) {
+            List<Tag> tags = new ArrayList<>();
+            for (Long tagId : tagIds) {
+                Tag tag = tagService.getById(tagId);
+                if (tag != null) tags.add(tag);
+            }
+            post.getTags().addAll(tags);
+        }
+        postRepository.save(post);
     }
 }

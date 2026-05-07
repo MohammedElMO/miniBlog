@@ -26,17 +26,14 @@ public class ReactionService {
 
         if (existing != null) {
             if (existing.getType() == type) {
-                // Same type — remove it (toggle off)
                 reactionRepository.delete(existing);
                 return null;
             }
-            // Different type — update
             existing.setType(type);
             existing.setDate(LocalDateTime.now());
             return reactionRepository.save(existing);
         }
 
-        // New reaction
         User user = userRepository.findById(userId).orElse(null);
         Post post = postRepository.findById(postId).orElse(null);
         if (user == null || post == null) return null;

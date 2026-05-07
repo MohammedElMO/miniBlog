@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { PenLine, AlertCircle, ArrowLeft } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -16,14 +16,10 @@ export default function RegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
-    if (!username.trim() || !email.trim() || !password.trim()) {
-      setError('All fields are required')
-      return
-    }
     setLoading(true)
     try {
       await register(username.trim(), email.trim(), password)
-      toast.success('Account created! Please login.')
+      toast.success('Account created! Please sign in.')
       navigate('/login')
     } catch (err: any) {
       setError(err.response?.data?.error || 'Registration failed')
@@ -35,36 +31,79 @@ export default function RegisterPage() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div className="auth-brand">
-          <div className="brand-dot"><PenLine size={18} /></div>
-          <h1>Create Account</h1>
-          <p>Join the MiniBlog community today</p>
+        <div style={{ textAlign: 'center', marginBottom: 28 }}>
+          <div className="auth-logo" style={{ display: 'inline-flex' }}>
+            <PenLine size={20} />
+          </div>
+          <h1 className="auth-title">Create account</h1>
+          <p className="auth-subtitle">Join the MiniBlog community</p>
         </div>
 
         {error && (
-          <div className="alert alert-error"><AlertCircle size={16} /> {error}</div>
+          <div className="alert alert-error">
+            <AlertCircle size={15} style={{ flexShrink: 0 }} />
+            {error}
+          </div>
         )}
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label htmlFor="username">Username</label>
-            <input id="username" type="text" value={username} onChange={e => setUsername(e.target.value)} required placeholder="Choose a username" autoFocus />
+            <label className="form-label" htmlFor="username">Username</label>
+            <input
+              id="username"
+              className="form-input"
+              value={username}
+              onChange={e => setUsername(e.target.value)}
+              placeholder="Choose a username"
+              autoFocus
+              required
+            />
           </div>
           <div className="form-group">
-            <label htmlFor="email">Email</label>
-            <input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} required placeholder="your@email.com" />
+            <label className="form-label" htmlFor="email">Email</label>
+            <input
+              id="email"
+              type="email"
+              className="form-input"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="your@email.com"
+              required
+            />
           </div>
           <div className="form-group">
-            <label htmlFor="password">Password</label>
-            <input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} required placeholder="Create a password" />
+            <label className="form-label" htmlFor="password">Password</label>
+            <input
+              id="password"
+              type="password"
+              className="form-input"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              placeholder="At least 4 characters"
+              required
+            />
           </div>
-          <button type="submit" className="btn btn-primary btn-full" disabled={loading}>
-            {loading ? 'Creating...' : 'Create Account'}
+          <button
+            type="submit"
+            className="btn btn-primary btn-full"
+            disabled={loading}
+            style={{ marginTop: 4 }}
+          >
+            {loading ? 'Creating…' : 'Create Account'}
           </button>
         </form>
 
-        <div className="auth-footer">Already have an account? <Link to="/login">Sign in</Link></div>
-        <div className="auth-home"><Link to="/posts"><ArrowLeft size={12} /> Back to Home</Link></div>
+        <div className="auth-footer" style={{ marginTop: 24 }}>
+          <p>
+            Already have an account?{' '}
+            <Link to="/login">Sign in</Link>
+          </p>
+          <div style={{ marginTop: 10 }}>
+            <Link to="/posts" style={{ fontSize: 12.5, color: 'var(--text-light)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <ArrowLeft size={13} /> Back to home
+            </Link>
+          </div>
+        </div>
       </div>
     </div>
   )

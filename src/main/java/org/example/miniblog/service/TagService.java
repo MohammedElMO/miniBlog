@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.miniblog.model.Tag;
 import org.example.miniblog.respository.TagRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -28,5 +29,20 @@ public class TagService {
 
     public Tag getById(Long id) {
         return tagRepository.findById(id).orElse(null);
+    }
+
+    @Transactional
+    public Tag renameTag(Long id, String newName) {
+        Tag tag = tagRepository.findById(id).orElse(null);
+        if (tag == null) return null;
+        tag.setName(newName.trim());
+        return tagRepository.save(tag);
+    }
+
+    @Transactional
+    public boolean deleteTag(Long id) {
+        if (!tagRepository.existsById(id)) return false;
+        tagRepository.deleteById(id);
+        return true;
     }
 }
