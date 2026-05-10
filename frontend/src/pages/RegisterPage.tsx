@@ -22,6 +22,7 @@ export default function RegisterPage() {
       toast.success('Account created! Please sign in.')
       navigate('/login')
     } catch (err: any) {
+      console.log(err.response)
       setError(err.response?.data?.error || 'Registration failed')
     } finally {
       setLoading(false)
